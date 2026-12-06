@@ -64,7 +64,7 @@ export default function App() {
   const [collections, setCollections] = useState([]);
   const [selectedCollections, setSelectedCollections] = useState([]);
 
-  // 🔥 usePlan ko selectedStore pass karo
+  // 🔥 usePlan hook
   const { 
     isAdvance, isBasic, isExpired, plan, status, 
     daysLeftInTrial, productCount, productLimit, 
@@ -158,7 +158,7 @@ export default function App() {
     initApp();
   }, []);
 
-  // ... (baaki code same rahega) ...
+  // ... (baaki handlers same rahenge) ...
 
   const handleToggleAutoSync = useCallback(async () => {
     if (!isAdvance) {
@@ -241,8 +241,8 @@ export default function App() {
     window.history.pushState({}, '', pathMap[tab] || '/');
   }, [isAdvance]);
 
-  // 🔥 LOADING
-  if (appLoading || (planLoading && selectedStore)) {
+  // 🔥 1. LOADING STATE (Sabse pehle)
+  if (appLoading || planLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA]">
         <Loader2 className="animate-spin text-green-600 mb-4" size={40} />
@@ -251,8 +251,8 @@ export default function App() {
     );
   }
 
-  // 🔥 ERROR
-  if (!selectedStore) {
+  // 🔥 2. ERROR STATE (Jab plan load ho chuka ho)
+  if (!selectedStore && !appLoading && !planLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] p-4">
         <AlertTriangle size={48} className="text-red-500 mb-4" />
