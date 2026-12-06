@@ -4,8 +4,8 @@ import axios from "axios";
 import { usePlan } from "../hooks/usePlan";
 import { Sparkles, CheckCircle2, Loader2, TrendingDown, Clock, ShieldAlert } from "lucide-react";
 
-export default function Billing() {
-  const { isAdvance, isExpired, daysLeftInTrial, productCount, productLimit, refresh } = usePlan();
+export default function Billing({ shopDomain = "" }) {
+  const { isAdvance, isExpired, daysLeftInTrial, productCount, productLimit, refresh } = usePlan(shopDomain);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -27,8 +27,9 @@ export default function Billing() {
   }, [refresh]);
 
   const getShopDomain = () => {
+    if (shopDomain) return shopDomain;
     const params = new URLSearchParams(window.location.search);
-    let shop = params.get("shop");
+    let shop = params.get("shop") || window.shopify?.config?.shop || localStorage.getItem("shopify_shop_domain");
     if (!shop) {
       const pathMatch = window.location.pathname.match(/\/store\/([^\/]+)/);
       if (pathMatch && pathMatch[1]) shop = `${pathMatch[1]}.myshopify.com`;

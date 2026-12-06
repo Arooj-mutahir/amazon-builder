@@ -18,24 +18,34 @@ const FALLBACK = {
   productLimit: 1000,
 };
 
-export function usePlan() {
+export function usePlan(shopOverride = '') {
   const [data, setData] = useState(FALLBACK);
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async (showLoader = false) => {
+  const resolveShop = useCallback((explicitShop = '') => {
+    if (explicitShop) return explicitShop;
+    const urlParams = new URLSearchParams(window.location.search);
+    return (
+      urlParams.get('shop') ||
+      window.shopify?.config?.shop ||
+      localStorage.getItem('shopify_shop_domain') ||
+      ''
+    );
+  }, []);
+
+  const refresh = useCallback(async (showLoader = false, explicitShop = '') => {
     if (showLoader) setLoading(true);
 
     try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const shop = urlParams.get('shop');
+      const shop = resolveShop(explicitShop || shopOverride);
 
       if (!shop) {
-        console.warn("Shop domain not found in URL, using fallback basic plan.");
+        console.warn("Shop domain not found yet, using fallback basic plan.");
         setData(FALLBACK);
         return;
       }
 
-      const res = await axios.get(`${API_URL}/stores/by-shop?shop=${shop}`);
+      const res = await axios.get(`${API_URL}/stores/by-shop?shop=${encodeURIComponent(shop)}`);
       const storeData = res.data || {};
       
       setData({
@@ -57,11 +67,11 @@ export function usePlan() {
     } finally {
       if (showLoader) setLoading(false);
     }
-  }, []);
+  }, [resolveShop, shopOverride]);
 
   useEffect(() => {
-    refresh(true);
-  }, [refresh]);
+    refresh(true, shopOverride);
+  }, [refresh, shopOverride]);
 
   return {
     ...data,
