@@ -71,7 +71,7 @@ export default function App() {
     loading: planLoading 
   } = usePlan(selectedStore);
 
-  // 🔥 INIT APP (Token Exchange + Fetch Stores + Fallback)
+  // 🔥 INIT APP
   useEffect(() => {
     const initApp = async () => {
       try {
@@ -121,25 +121,32 @@ export default function App() {
           console.log("✅ Store saved via token exchange.");
         }
 
-        // Fetch Stores List
+        // 🔥 FETCH STORES
         const res = await axios.get(`${API_URL}/stores`);
         console.log("📦 STORES FROM BACKEND:", res.data);
         
+        let foundStore = null;
         if (res.data.length > 0) {
-          const foundStore = res.data.find(s => s.shop_domain === shopDomain) || res.data[0];
+          foundStore = res.data.find(s => s.shop_domain === shopDomain) || res.data[0];
           setStores(res.data);
-          setSelectedStore(foundStore.shop_domain);
-          setSelectedStoreId(foundStore.id);
-        } else {
-          // 🔥 FALLBACK: Agar list khali hai, toh direct by-shop fetch karo
-          console.warn("⚠️ Stores list empty. Fetching by shop...");
+        }
+
+        if (!foundStore) {
+          // 🔥 FALLBACK: Direct by-shop
+          console.log("⚠️ Store not in list, fetching by shop...");
           const directRes = await axios.get(`${API_URL}/stores/by-shop?shop=${shopDomain}`);
           if (directRes.data && directRes.data.id) {
+            foundStore = directRes.data;
             setStores([directRes.data]);
-            setSelectedStore(directRes.data.shop_domain);
-            setSelectedStoreId(directRes.data.id);
-            console.log("✅ Store fetched via fallback:", directRes.data);
           }
+        }
+
+        if (foundStore) {
+          setSelectedStore(foundStore.shop_domain);
+          setSelectedStoreId(foundStore.id);
+          console.log("🔥 FINAL SELECTED STORE:", foundStore.shop_domain, "ID:", foundStore.id);
+        } else {
+          console.error("❌ No store found at all.");
         }
       } catch (err) {
         console.error("❌ Init app failed:", err);
@@ -150,8 +157,6 @@ export default function App() {
     
     initApp();
   }, []);
-
-  // ... (baaki code same rahega: tab detection, collections, auto-sync, handlers) ...
 
   const handleToggleAutoSync = useCallback(async () => {
     if (!isAdvance) {
@@ -234,7 +239,7 @@ export default function App() {
     window.history.pushState({}, '', pathMap[tab] || '/');
   }, [isAdvance]);
 
-  // 🔥 LOADING STATE
+  // 🔥 LOADING
   if (appLoading || (planLoading && selectedStore)) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA]">
@@ -244,7 +249,7 @@ export default function App() {
     );
   }
 
-  // 🔥 ERROR STATE
+  // 🔥 ERROR
   if (!selectedStore) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] p-4">
