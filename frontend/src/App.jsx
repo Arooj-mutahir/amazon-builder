@@ -158,8 +158,6 @@ export default function App() {
     initApp();
   }, []);
 
-  // ... (baaki handlers same rahenge) ...
-
   const handleToggleAutoSync = useCallback(async () => {
     if (!isAdvance) {
       alert("Auto-Sync is an Advance Plan feature. Please upgrade.");
@@ -242,7 +240,7 @@ export default function App() {
   }, [isAdvance]);
 
   // 🔥 1. LOADING STATE (Sabse pehle)
-  if (appLoading || planLoading) {
+  if (appLoading || (planLoading && !selectedStore)) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA]">
         <Loader2 className="animate-spin text-green-600 mb-4" size={40} />
@@ -251,7 +249,7 @@ export default function App() {
     );
   }
 
-  // 🔥 2. ERROR STATE (Jab plan load ho chuka ho)
+  // 🔥 2. ERROR STATE (Jab plan load ho chuka ho aur selectedStore khali ho)
   if (!selectedStore && !appLoading && !planLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] p-4">
