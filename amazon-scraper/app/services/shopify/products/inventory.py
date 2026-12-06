@@ -1,12 +1,11 @@
 # app/services/shopify/products/inventory.py
 from ..client import shopify_graphql
-import uuid  # 🔥 Unique key generate karne ke liye
+import uuid
 
 async def _set_inventory_quantities(shop, access_token, quantities: list) -> dict:
     if not quantities:
         return {"updated": 0}
 
-    # 🔥 Har quantity object mein changeFromQuantity: None add karo
     updated_quantities = []
     for q in quantities:
         updated_quantities.append({
@@ -16,13 +15,12 @@ async def _set_inventory_quantities(shop, access_token, quantities: list) -> dic
             "changeFromQuantity": None
         })
 
-    # 🔥 @idempotent directive ke liye unique key banao
     idempotency_key = str(uuid.uuid4())
 
-    # 🔥 Mutation mein @idempotent(key: $idempotencyKey) add karo
+    # 🔥 FIX: @idempotent directive ko field ke saath lagao, mutation ke naam ke baad nahi
     mutation = """
-    mutation inventorySetQuantities($input: InventorySetQuantitiesInput!, $idempotencyKey: String!) @idempotent(key: $idempotencyKey) {
-      inventorySetQuantities(input: $input) {
+    mutation inventorySetQuantities($input: InventorySetQuantitiesInput!, $idempotencyKey: String!) {
+      inventorySetQuantities(input: $input) @idempotent(key: $idempotencyKey) {
         inventoryAdjustmentGroup { createdAt reason }
         userErrors { field message }
       }
@@ -35,7 +33,7 @@ async def _set_inventory_quantities(shop, access_token, quantities: list) -> dic
             "reason": "correction",
             "quantities": updated_quantities,
         },
-        "idempotencyKey": idempotency_key  # 🔥 Pass the key
+        "idempotencyKey": idempotency_key
     }
     
     result = await shopify_graphql(shop, access_token, mutation, payload)
