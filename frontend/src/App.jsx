@@ -132,7 +132,7 @@ export default function App() {
         }
 
         if (!foundStore) {
-          // 🔥 FALLBACK: Direct by-shop
+          // 🔥 FALLBACK
           console.log("⚠️ Store not in list, fetching by shop...");
           const directRes = await axios.get(`${API_URL}/stores/by-shop?shop=${shopDomain}`);
           if (directRes.data && directRes.data.id) {
