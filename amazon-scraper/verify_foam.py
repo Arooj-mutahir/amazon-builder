@@ -11,7 +11,8 @@ async def main():
         print("❌ Store not found")
         return
     
-    url = f"https://{store.shop_domain}/admin/api/2024-04/graphql.json"
+    # 🔥 YAHAN CHANGE KARO: 2024-04 ki jagah 2026-10
+    url = f"https://{store.shop_domain}/admin/api/2026-10/graphql.json"
     headers = {"X-Shopify-Access-Token": store.access_token, "Content-Type": "application/json"}
     
     async with httpx.AsyncClient(timeout=30.0) as client:

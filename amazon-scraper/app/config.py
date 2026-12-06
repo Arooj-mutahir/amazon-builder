@@ -20,7 +20,10 @@ class Settings(BaseSettings):
 
     # ✅ Yeh keys aapki .env se aayengi
     SHOPIFY_REDIRECT_URI: str = ""
-    SHOPIFY_API_VERSION: str = "2024-04"
+    
+    # 🔥 YAHAN CHANGE KARO: "2024-04" ki jagah "2026-10"
+    SHOPIFY_API_VERSION: str = "2026-10"
+    
     SHOPIFY_SHOP_URL: str = ""
     SHOPIFY_WEBHOOK_SECRET: str = ""
     ENVIRONMENT: str = "development"

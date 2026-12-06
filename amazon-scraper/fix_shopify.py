@@ -1,6 +1,4 @@
-import os
-
-NEW_CODE = '''# ============================================
+# ============================================
 # app/services/shopify.py
 # v8 — Per-variant images via filename-match (mediaId)
 # ============================================
@@ -22,7 +20,8 @@ logger = logging.getLogger(__name__)
 
 
 def _api_version() -> str:
-    return getattr(settings, "SHOPIFY_API_VERSION", "2024-04")
+    # 🔥 YAHAN CHANGE KARO: "2024-04" ki jagah "2026-10"
+    return getattr(settings, "SHOPIFY_API_VERSION", "2026-10")
 
 
 def _build_description_with_metafields(raw_description: str, raw_details: dict) -> str:
@@ -551,7 +550,7 @@ async def create_shopify_product_with_variants(shop, access_token, product_data,
     if user_errors:
         return {'errors': user_errors}
 
-    product_obj = result.get('data', {}).get('productSet', {}).get('product') or {}
+    product_obj = result.get('data', {}).get('productSet', {}).get('product', {})
     product_id = product_obj.get('id')
     print(f'✅ productSet succeeded', flush=True)
 
@@ -628,19 +627,3 @@ async def sync_update_shopify_price(shop_domain, access_token, shopify_product_i
 
 async def set_product_metafields(shop, access_token, product_id, metafields):
     return True
-'''
-
-def main():
-    target = "app/services/shopify.py"
-    if not os.path.exists("app"):
-        print(f"❌ ERROR: 'app' folder not found. Run from project root.")
-        return
-    print(f"Writing to {target}...")
-    with open(target, "w", encoding="utf-8") as f:
-        f.write(NEW_CODE)
-    print("✅ File updated!")
-    print("\nVerify:")
-    print("  python -c \"import inspect; from app.services import shopify; print('HAS _attach:', hasattr(shopify, '_attach_variant_images'))\"")
-
-if __name__ == "__main__":
-    main()

@@ -19,7 +19,9 @@ async def verify_token():
         print("❌ Error: .env file mein SHOPIFY_ACCESS_TOKEN ya SHOPIFY_SHOP_DOMAIN missing hai!")
         return False
 
-    url = f"https://{SHOP}/admin/api/2024-04/graphql.json"
+    # 🔥 YAHAN CHANGE KARO: 2024-04 ki jagah 2026-10
+    url = f"https://{SHOP}/admin/api/2026-10/graphql.json"
+    
     headers = {
         "X-Shopify-Access-Token": NEW_TOKEN,
         "Content-Type": "application/json",

@@ -19,7 +19,7 @@ async def main():
         print("❌ Error: .env file mein token ya shop domain missing hai!")
         return
 
-    # Test Metafields (jo hum bhej rahe hain)
+    # Test Metafields
     metafields = [
         {
             "ownerId": product_id,
@@ -67,7 +67,9 @@ async def main():
     }
     """
     
-    url = f"https://{shop}/admin/api/2024-04/graphql.json"
+    # 🔥 YAHAN CHANGE KARO: 2024-04 ki jagah 2026-10
+    url = f"https://{shop}/admin/api/2026-10/graphql.json"
+    
     headers = {"X-Shopify-Access-Token": token, "Content-Type": "application/json"}
     
     async with httpx.AsyncClient() as client:
