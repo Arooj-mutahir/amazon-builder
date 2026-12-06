@@ -103,33 +103,44 @@ async def _background_fetch_and_push(
     final_tags.append(main_data["asin"])
     final_tags = list(set(final_tags))
 
-    # 🔥 FIX: Seedha main_data se is_add_to_cart_visible uthao
-    parent_in_stock = main_data.get("is_add_to_cart_visible", False)
-    parent_stock = 100 if parent_in_stock else 0
-    
+    # ✅ Seedha main_data se is_available aur stock_qty uthao
+    parent_in_stock = bool(main_data.get("is_available", False))
+    raw_qty = main_data.get("stock_qty")
+    parent_stock = (
+        int(raw_qty)
+        if (parent_in_stock and raw_qty is not None and int(raw_qty) > 0)
+        else (100 if parent_in_stock else 0)
+    )
+
+    variant_list = main_data.get("variant_products") or []
+    if not parent_in_stock and any(bool(vp.get("in_stock")) for vp in variant_list):
+        parent_in_stock = True
+        parent_stock = 100
+
     print(f"📦 [WORKER] Parent Stock: {parent_stock} | In Stock: {parent_in_stock}", flush=True)
 
     shopify_payload = {
-        "title":        main_data.get("title"),
-        "description":  main_data.get("description", ""),
-        "bullets":      main_data.get("bullets") or [],
-        "size_chart":   main_data.get("size_chart") or "",
-        "reviews":      main_data.get("reviews") or [],
-        "brand":        main_data.get("brand"),
-        "images":       main_data.get("images") or [],
-        "price":        final_price,
-        "tags":         final_tags,
-        "categories":   extracted_categories,
-        "product_type": extracted_categories[-1] if extracted_categories else "General",
-        "asin":         main_data.get("asin"),
-        "details":      main_data.get("details") or {},
-        "is_available": parent_in_stock,
-        "in_stock":     parent_in_stock,
+        "title":          main_data.get("title"),
+        "description":    main_data.get("description", ""),
+        "bullets":        main_data.get("bullets") or [],
+        "size_chart":     main_data.get("size_chart") or "",
+        "reviews":        main_data.get("reviews") or [],
+        "brand":          main_data.get("brand"),
+        "images":         main_data.get("images") or [],
+        "price":          final_price,
+        "tags":           final_tags,
+        "categories":     extracted_categories,
+        "product_type":   extracted_categories[-1] if extracted_categories else "General",
+        "asin":           main_data.get("asin"),
+        "details":        main_data.get("details") or {},
+        "is_available":   parent_in_stock,
+        "in_stock":       parent_in_stock,
+        "stock_qty":      parent_stock,
         "stock_quantity": parent_stock,
     }
     
     clean_variants = _build_clean_variants(main_data, [])
-    variants_by_asin = {v["asin"]: v for v in (main_data.get("variant_products") or []) if v.get("asin")}
+    variants_by_asin = {v["asin"]: v for v in variant_list if v.get("asin")}
     
     for v in clean_variants:
         v_asin = v.get("asin")
@@ -137,9 +148,15 @@ async def _background_fetch_and_push(
         if bridge_v:
             if bridge_v.get("price") and bridge_v["price"] > 0:
                 v["price"] = bridge_v["price"]
-            # 🔥 FIX: Har variation ko bhi parent ka stock do
-            v["in_stock"] = parent_in_stock
-            v["stock_qty"] = parent_stock
+            # ✅ Variant ka apna scraped stock preserve karein; None hone par hi parent fallback lein
+            v_in_stock = bridge_v.get("in_stock")
+            v_qty = bridge_v.get("stock_qty")
+            v["in_stock"] = parent_in_stock if v_in_stock is None else bool(v_in_stock)
+            v["stock_qty"] = (
+                int(v_qty)
+                if (v["in_stock"] and v_qty is not None and int(v_qty) > 0)
+                else (100 if v["in_stock"] else 0)
+            )
 
     # PHASE 4: DB Save
     db2 = SessionLocal()

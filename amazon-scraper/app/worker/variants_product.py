@@ -52,10 +52,17 @@ async def process_multi_variant(
     try:
         new_product = db_save.query(Product).filter(Product.asin == parent_asin_upper).first()
         
-        # 🔥 FIX: Seedha main_data se stock uthao
-        is_add_to_cart_visible = main_data.get("is_add_to_cart_visible", False)
-        parent_stock = 100 if is_add_to_cart_visible else 0
-        parent_in_stock = is_add_to_cart_visible
+        # ✅ Seedha main_data se is_available aur stock_qty uthao
+        parent_in_stock = bool(main_data.get("is_available", False))
+        raw_qty = main_data.get("stock_qty")
+        parent_stock = (
+            int(raw_qty)
+            if (parent_in_stock and raw_qty is not None and int(raw_qty) > 0)
+            else (100 if parent_in_stock else 0)
+        )
+        if not parent_in_stock and any(bool(v.get("in_stock")) for v in clean_variants):
+            parent_in_stock = True
+            parent_stock = 100
         availability_str = "In Stock" if parent_in_stock else "Out of Stock"
 
         if not new_product:
@@ -114,10 +121,15 @@ async def process_multi_variant(
                 v_final_price = calculate_final_price(v_amazon_price, user_markup, user_markup_type, user_extra, user_tax)
                 v_images = v.get("images") or []
 
-                # 🔥 FIX: Har variation ko parent ka stock do
-                v_resolved = parent_stock
-                v_in_stock = parent_in_stock
-                v_avail = availability_str
+                # ✅ Har variation ka apna scraped stock rakhein (parent sirf fallback)
+                v_in_stock = parent_in_stock if v.get("in_stock") is None else bool(v.get("in_stock"))
+                v_raw_qty = v.get("stock_qty")
+                v_resolved = (
+                    int(v_raw_qty)
+                    if (v_in_stock and v_raw_qty is not None and int(v_raw_qty) > 0)
+                    else (parent_stock if v_in_stock else 0)
+                )
+                v_avail = "In Stock" if v_in_stock else "Out of Stock"
                 
                 v_title = f"{main_data.get('title', '')} - {v.get('title', '')}" if v.get('title') else main_data.get("title", "")
 

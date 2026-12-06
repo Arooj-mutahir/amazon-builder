@@ -18,15 +18,14 @@ async def process_single_variant(
     parent_asin_upper = main_data["asin"].upper()
     existing = db.query(Product).filter(Product.asin == parent_asin_upper).first()
     
-    # 🔥 NAYA LOGIC: Add to Cart button check
-    is_add_to_cart_visible = main_data.get("is_add_to_cart_visible", False)
-
-    if is_add_to_cart_visible:
-        parent_available = True
-        parent_stock_qty = 100
-    else:
-        parent_available = False
-        parent_stock_qty = 0
+    # ✅ Seedha main_data se is_available aur stock_qty uthao
+    parent_available = bool(main_data.get("is_available", False))
+    raw_qty = main_data.get("stock_qty")
+    parent_stock_qty = (
+        int(raw_qty)
+        if (parent_available and raw_qty is not None and int(raw_qty) > 0)
+        else (100 if parent_available else 0)
+    )
 
     parent_in_stock = parent_available
     parent_stock = parent_stock_qty

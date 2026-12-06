@@ -23,11 +23,11 @@ def _extract_stock(raw_product: dict, raw_html: str = None):
 
         style = raw_style.replace(" ", "").lower()
         if "display:none" in style or "visibility:hidden" in style:
-            print("❌ [DEBUG] Button pe display:none hai -> False, 0", flush=True)
-            return False, 0
-            
+            print("❌ [DEBUG] Button pe display:none hai -> skip", flush=True)
+            continue
+
         if (tag.get("type") or "").lower() == "hidden":
-            return False, 0
+            continue
 
         hidden_parent = False
         for parent in tag.parents:
@@ -42,10 +42,10 @@ def _extract_stock(raw_product: dict, raw_html: str = None):
                 hidden_parent = True; break
             if "nav-assist" in pid or "nav-assist" in pcls:
                 hidden_parent = True; break
-            
+
         if hidden_parent:
-            print("❌ [DEBUG] Button ka parent hidden hai -> False, 0", flush=True)
-            return False, 0
+            print("❌ [DEBUG] Button ka parent hidden hai -> skip", flush=True)
+            continue
 
         print("✅ [DEBUG] Real visible ATC button → True, 100", flush=True)
         return True, 100
