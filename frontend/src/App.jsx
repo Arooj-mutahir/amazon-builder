@@ -39,12 +39,18 @@ class ErrorBoundary extends Component {
 }
 
 export default function App() {
+  // 🔥 NAYE fields destructure kiye
+  const { 
+    isAdvance, isBasic, isExpired, plan, status, 
+    daysLeftInTrial, productCount, productLimit, 
+    loading: planLoading 
+  } = usePlan();
+
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isAutoSyncEnabled, setIsAutoSyncEnabled] = useState(null);
   
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
-  const [appLoading, setAppLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -64,45 +70,18 @@ export default function App() {
   const [collections, setCollections] = useState([]);
   const [selectedCollections, setSelectedCollections] = useState([]);
 
-  // 🔥 usePlan hook (ab sirf selectedStore aane ke baad hi chalega)
-  const { 
-    isAdvance, isBasic, isExpired, plan, status, 
-    daysLeftInTrial, productCount, productLimit, 
-    loading: planLoading 
-  } = usePlan(selectedStore);
-
-  // 🔥 INIT APP
+  // 🔥 TOKEN EXCHANGE LOGIC
   useEffect(() => {
-    const initApp = async () => {
+    const exchangeTokenAndFetchStores = async () => {
       try {
-        let shopDomain = null;
-
         const urlParams = new URLSearchParams(window.location.search);
-        shopDomain = urlParams.get('shop');
+        const shopFromUrl = urlParams.get('shop');
 
-        if (!shopDomain) {
-          shopDomain = localStorage.getItem('shop_domain');
-        }
-
-        if (!shopDomain) {
-          let retries = 0;
-          while (!shopDomain && retries < 10) {
-            await new Promise(resolve => setTimeout(resolve, 500));
-            shopDomain = new URLSearchParams(window.location.search).get('shop') || localStorage.getItem('shop_domain');
-            retries++;
-          }
-        }
-
-        if (!shopDomain) {
-          console.error("❌ Shop domain not found after retries.");
-          setAppLoading(false);
+        if (!shopFromUrl) {
+          console.warn("Shopify shop parameter nahi mila.");
           return;
         }
 
-        console.log("🏪 Shop domain found:", shopDomain);
-        localStorage.setItem('shop_domain', shopDomain);
-
-        // Token Exchange
         let sessionToken = null;
         if (window.shopify && window.shopify.idToken) {
           try {
@@ -113,53 +92,101 @@ export default function App() {
         }
 
         if (sessionToken) {
-          console.log("🔄 Sending token to backend...");
+          console.log("🔄 Sending token to backend for:", shopFromUrl);
           await axios.post(`${API_URL}/token-exchange`, {
-            shop: shopDomain,
+            shop: shopFromUrl,
             id_token: sessionToken
           });
-          console.log("✅ Store saved via token exchange.");
+          console.log("✅ Store saved to database via token exchange.");
+        } else {
+          console.warn("⚠️ ID Token nahi mila. App Bridge check karein.");
         }
 
-        // 🔥 FETCH STORES
         const res = await axios.get(`${API_URL}/stores`);
-        console.log("📦 STORES FROM BACKEND:", res.data);
-        
-        let foundStore = null;
+        setStores(res.data);
+
         if (res.data.length > 0) {
-          foundStore = res.data.find(s => s.shop_domain === shopDomain) || res.data[0];
-          setStores(res.data);
-        }
-
-        if (!foundStore) {
-          // 🔥 FALLBACK
-          console.log("⚠️ Store not in list, fetching by shop...");
-          const directRes = await axios.get(`${API_URL}/stores/by-shop?shop=${shopDomain}`);
-          if (directRes.data && directRes.data.id) {
-            foundStore = directRes.data;
-            setStores([directRes.data]);
-          }
-        }
-
-        if (foundStore) {
+          const foundStore = res.data.find(s => s.shop_domain === shopFromUrl) || res.data[0];
           setSelectedStore(foundStore.shop_domain);
           setSelectedStoreId(foundStore.id);
-          console.log("🔥 FINAL SELECTED STORE:", foundStore.shop_domain, "ID:", foundStore.id);
-        } else {
-          console.error("❌ No store found at all.");
         }
       } catch (err) {
-        console.error("❌ Init app failed:", err);
-      } finally {
-        setAppLoading(false);
+        console.error("❌ Token exchange / fetch stores fail:", err);
       }
     };
     
-    initApp();
+    exchangeTokenAndFetchStores();
   }, []);
 
-  // ... (baaki handlers same rahenge: handleToggleAutoSync, handleModalImport, handleBackFromSettings, handleTabChange) ...
+  // ✅ URL-based initial tab detection
+  useEffect(() => {
+    if (planLoading) return;
+    if (isAdvance === undefined || isAdvance === null) return;
 
+    const path = window.location.pathname;
+    if (path.includes('settings')) setActiveTab('settings');
+    else if (path.includes('manual-sync')) {
+      if (!isAdvance) {
+        setActiveTab('billing');
+        window.history.replaceState({}, '', '/billing'); 
+      } else {
+        setActiveTab('manual-sync');
+      }
+    }
+    else if (path.includes('billing')) setActiveTab('billing');
+    else setActiveTab('dashboard');
+  }, [isAdvance, planLoading]);
+
+  // Keep selectedStoreId in sync
+  useEffect(() => {
+    if (!selectedStore || stores.length === 0) return;
+    const store = stores.find(s => s.shop_domain === selectedStore);
+    if (store && store.id !== selectedStoreId) {
+      setSelectedStoreId(store.id);
+    }
+  }, [selectedStore, stores, selectedStoreId]);
+
+  // Fetch collections
+  useEffect(() => {
+    let cancelled = false;
+    const fetchCollections = async () => {
+      setSelectedCollections([]);
+      setCollections([]);
+      if (!selectedStore) return;
+
+      try {
+        const res = await axios.get(`${API_URL}/collections?shop=${selectedStore}`);
+        if (!cancelled && res.data.collections) {
+          setCollections(res.data.collections);
+        }
+      } catch (err) {
+        console.error("Failed to fetch collections", err);
+      }
+    };
+    fetchCollections();
+    return () => { cancelled = true; };
+  }, [selectedStore]);
+
+  // ✅ Auto-sync status sirf Advance user ke liye fetch karo
+  useEffect(() => {
+    const fetchAutoSyncStatus = async () => {
+      if (!selectedStoreId) return;
+      if (!isAdvance) {
+        setIsAutoSyncEnabled(false); 
+        return;
+      }
+      try {
+        const res = await axios.get(`${API_URL}/auto-sync/status?store_id=${selectedStoreId}`);
+        setIsAutoSyncEnabled(res.data.enabled);
+      } catch (err) {
+        console.error("Failed to fetch auto-sync status", err);
+        setIsAutoSyncEnabled(false);
+      }
+    };
+    fetchAutoSyncStatus();
+  }, [selectedStoreId, isAdvance]);
+
+  // ✅ handleToggleAutoSync par plan guard
   const handleToggleAutoSync = useCallback(async () => {
     if (!isAdvance) {
       alert("Auto-Sync is an Advance Plan feature. Please upgrade.");
@@ -241,36 +268,18 @@ export default function App() {
     window.history.pushState({}, '', pathMap[tab] || '/');
   }, [isAdvance]);
 
-  // 🔥 1. LOADING STATE
-  if (appLoading || (planLoading && !selectedStore)) {
+  if (planLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA]">
         <Loader2 className="animate-spin text-green-600 mb-4" size={40} />
-        <p className="text-gray-500 font-medium">Connecting to Shopify...</p>
+        <p className="text-gray-500 font-medium">Loading your workspace...</p>
       </div>
     );
   }
 
-  // 🔥 2. ERROR STATE
-  if (!selectedStore && !appLoading) {
-    return (
-      <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] p-4">
-        <AlertTriangle size={48} className="text-red-500 mb-4" />
-        <h2 className="text-xl font-bold text-gray-900 mb-2">Shop domain not found.</h2>
-        <p className="text-gray-500 mb-4 text-center max-w-md">
-          Please open the app from Shopify Admin to connect your store.
-        </p>
-        <button 
-          onClick={() => window.location.reload()} 
-          className="bg-black text-white px-6 py-2 rounded-lg font-medium"
-        >
-          Refresh App
-        </button>
-      </div>
-    );
-  }
-
+  // 🔥 NAYA: Warning Banner Component (Trial aur Limit ke liye)
   const renderBanner = () => {
+    // 1. Trial Expired (Red)
     if (isExpired) {
       return (
         <div className="bg-red-600 text-white text-center py-2.5 text-sm font-medium flex justify-center items-center gap-2">
@@ -278,6 +287,7 @@ export default function App() {
         </div>
       );
     }
+    // 2. Trial Active (Yellow)
     if (daysLeftInTrial > 0 && !isAdvance) {
       return (
         <div className="bg-yellow-100 text-yellow-800 text-center py-2.5 text-sm font-medium flex justify-center items-center gap-2 border-b border-yellow-200">
@@ -285,6 +295,7 @@ export default function App() {
         </div>
       );
     }
+    // 3. Product Limit Warning (Orange - 80% crossed)
     if (productCount >= (productLimit * 0.8)) {
       return (
         <div className="bg-orange-100 text-orange-800 text-center py-2.5 text-sm font-medium flex justify-center items-center gap-2 border-b border-orange-200">
@@ -297,7 +308,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-[#F8F9FA] font-sans text-gray-800">
-      {renderBanner()}
+      {renderBanner()} {/* 🔥 YEH ADD KARO */}
       
       <main className="flex-1 flex flex-col overflow-y-auto">
         <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0">
