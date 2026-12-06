@@ -52,7 +52,7 @@ export function usePlan(shopDomain) {
     } finally {
       if (showLoader) setLoading(false);
     }
-  }, [shopDomain]); // 🔥 shopDomain dependency
+  }, [shopDomain]);
 
   // 🔥 SHOP DOMAIN CHANGE HONE PAR REFRESH KARO
   useEffect(() => {
