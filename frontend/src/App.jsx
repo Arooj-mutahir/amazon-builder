@@ -245,7 +245,7 @@ export default function App() {
   }
 
   // 🔥 ERROR STATE
-  if (!selectedStore && stores.length === 0) {
+  if (!selectedStore) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] p-4">
         <AlertTriangle size={48} className="text-red-500 mb-4" />
