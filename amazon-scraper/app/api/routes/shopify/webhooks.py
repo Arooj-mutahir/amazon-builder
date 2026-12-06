@@ -8,6 +8,7 @@ import hashlib
 import os
 import json
 import base64
+from datetime import datetime, timedelta
 
 router = APIRouter()
 
@@ -63,7 +64,6 @@ async def shopify_product_delete_webhook(
         if product_to_delete:
             deleted_count = 0
             
-            # ✅ FIX: Chahe product parent ho ya variation, uske child variations check karo
             print(f"   🔍 Product mila (ASIN: {product_to_delete.asin}, is_variation: {product_to_delete.is_variation}). Ab variations delete kar rahe hain...", flush=True)
             
             variations = db.query(Product).filter(
@@ -96,7 +96,7 @@ async def shopify_product_delete_webhook(
 
 
 # ============================================
-# 2. PRODUCT UPDATE WEBHOOK (NAYA)
+# 2. PRODUCT UPDATE WEBHOOK
 # ============================================
 @router.post("/app/webhooks/products-update")
 async def shopify_product_update_webhook(
@@ -118,7 +118,6 @@ async def shopify_product_update_webhook(
         shopify_product_id = str(raw_id)
         gid_format = f"gid://shopify/Product/{shopify_product_id}"
         
-        # Shopify se aane wale variants
         variants = payload.get("variants", [])
         
     except Exception as e:
@@ -132,7 +131,6 @@ async def shopify_product_update_webhook(
         if not store:
             return {"status": "ignored", "message": "Store not found"}
 
-        # Parent Product dhoondo
         product = db.query(Product).filter(
             Product.shopify_product_id == gid_format
         ).first()
@@ -148,24 +146,21 @@ async def shopify_product_update_webhook(
 
         updated_count = 0
 
-        # Agar product ke andar variants hain, toh unka price update karo
         for var in variants:
             shopify_variant_id = str(var.get("id"))
             new_price = var.get("price")
-            sku = var.get("sku") # Fallback ke liye SKU bhi nikal lete hain
+            sku = var.get("sku")
             
             if not new_price:
                 continue
             
             variant_product = None
             
-            # 1. Pehle Shopify Variant ID se dhoondo (agar column exist karta hai)
             if hasattr(Product, 'shopify_variant_id'):
                 variant_product = db.query(Product).filter(
                     Product.shopify_variant_id == shopify_variant_id
                 ).first()
             
-            # 2. Agar Variant ID se nahi mila, toh SKU (ASIN) se dhoondo
             if not variant_product and sku:
                 variant_product = db.query(Product).filter(
                     Product.asin == sku
@@ -178,9 +173,7 @@ async def shopify_product_update_webhook(
             else:
                 print(f"   ⚠️ Variant not found in DB: {shopify_variant_id} (SKU: {sku})", flush=True)
         
-        # Agar koi variant match nahi hua, toh shayad single product hai
         if updated_count == 0 and variants:
-            # Fallback: Parent product ka price update karo pehle variant se
             product.price = float(variants[0].get("price", product.price))
             updated_count += 1
             print(f"   ✅ Fallback: Updated Parent Product price to {product.price}", flush=True)
@@ -193,4 +186,107 @@ async def shopify_product_update_webhook(
     except Exception as e:
         db.rollback()
         print(f"❌ Error updating product price: {e}", flush=True)
+        raise HTTPException(status_code=500, detail="Internal Server Error")
+
+
+# ============================================
+# 3. APP UNINSTALLED WEBHOOK
+# ============================================
+@router.post("/app/webhooks/app-uninstalled")
+async def shopify_app_uninstalled_webhook(
+    request: Request,
+    x_shopify_hmac_sha256: str = Header(None),
+    x_shopify_shop_domain: str = Header(None),
+    db: Session = Depends(get_db)
+):
+    body = await request.body()
+    print(f"⚠️ [TESTING] HMAC verification disabled for {x_shopify_shop_domain}", flush=True)
+
+    try:
+        payload = json.loads(body)
+        shop_domain = payload.get("domain") or payload.get("myshopify_domain") or x_shopify_shop_domain
+    except Exception as e:
+        print(f"❌ Error parsing Uninstall JSON: {e}", flush=True)
+        return {"status": "ignored"}
+
+    print(f"🛑 Shopify Webhook: App Uninstalled (Shop: {shop_domain})", flush=True)
+
+    try:
+        store = db.query(ShopifyStore).filter(ShopifyStore.shop_domain == shop_domain).first()
+        
+        if store:
+            store.access_token = None
+            store.refresh_token = None
+            store.expires_at = None
+            store.refresh_token_expires_at = None
+            
+            store.plan = "basic"
+            store.plan_status = "active"
+            store.plan_expires_at = None
+            store.auto_sync_enabled = False
+            
+            store.default_extra_percent = 0.0
+            store.default_tax_rate = 0.0
+            store.default_compare_price_markup = 0.0
+
+            db.commit()
+            print(f"✅ Store '{shop_domain}' uninstalled. Plan reset to BASIC.", flush=True)
+        else:
+            print(f"⚠️ Store DB mein nahi mila: {shop_domain}", flush=True)
+
+        return {"status": "success"}
+
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Error handling app uninstall: {e}", flush=True)
+        raise HTTPException(status_code=500, detail="Internal Server Error")
+
+
+# ============================================
+# 4. APP SUBSCRIPTIONS UPDATE WEBHOOK (NAYAA)
+# ============================================
+@router.post("/app/webhooks/app-subscriptions-update")
+async def shopify_app_subscriptions_update_webhook(
+    request: Request,
+    x_shopify_hmac_sha256: str = Header(None),
+    x_shopify_shop_domain: str = Header(None),
+    db: Session = Depends(get_db)
+):
+    body = await request.body()
+    print(f"⚠️ [TESTING] HMAC verification disabled for subscription webhook (Shop: {x_shopify_shop_domain})", flush=True)
+
+    try:
+        payload = json.loads(body)
+        print(f"📥 SUBSCRIPTION PAYLOAD: {json.dumps(payload, indent=2)}", flush=True)
+        
+        # Shopify subscription webhook payload check karo
+        app_subscription = payload.get("app_subscription", {})
+        status = app_subscription.get("status")
+        name = app_subscription.get("name")
+        
+        print(f"📦 Subscription: Status={status}, Name={name}", flush=True)
+        
+        store = db.query(ShopifyStore).filter(ShopifyStore.shop_domain == x_shopify_shop_domain).first()
+        if not store:
+            return {"status": "ignored", "message": "Store not found"}
+
+        if status == "ACTIVE":
+            store.plan = "advance"
+            store.plan_status = "active"
+            store.plan_expires_at = datetime.utcnow() + timedelta(days=30)
+            store.auto_sync_enabled = True
+            print(f"✅ Store {x_shopify_shop_domain} upgraded to ADVANCE", flush=True)
+        elif status in ["CANCELLED", "EXPIRED", "DECLINED"]:
+            store.plan = "basic"
+            store.plan_status = "active"
+            store.plan_expires_at = None
+            store.auto_sync_enabled = False
+            print(f"✅ Store {x_shopify_shop_domain} downgraded to BASIC", flush=True)
+        
+        db.commit()
+        return {"status": "success"}
+
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Error handling subscription webhook: {e}", flush=True)
         raise HTTPException(status_code=500, detail="Internal Server Error")

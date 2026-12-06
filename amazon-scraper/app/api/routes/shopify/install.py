@@ -89,7 +89,6 @@ async def shopify_callback(
         if location_id:
             existing.shopify_location_id = location_id
         
-        # 🔥 Plan reset agar trial expire ho gaya hai
         if existing.trial_ends_at and existing.trial_ends_at < now:
             existing.plan = "basic"
             existing.plan_status = "expired"
@@ -111,22 +110,26 @@ async def shopify_callback(
         print(f"✅ New store saved: {shop}, location_id={location_id}", flush=True)
 
     # ============================================
-    # ✅ WEBHOOKS REGISTER KAREIN (PRODUCTS_DELETE + APP_UNINSTALLED)
+    # ✅ WEBHOOKS REGISTER (PRODUCTS_DELETE + PRODUCTS_UPDATE + APP_UNINSTALLED + APP_SUBSCRIPTIONS_UPDATE)
     # ============================================
     webhooks_to_register = [
-    {
-        "topic": "PRODUCTS_DELETE",
-        "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-delete"
-    },
-    {
-        "topic": "PRODUCTS_UPDATE",  # <--- YEH ADD KAREIN
-        "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-update"
-    },
-    {
-        "topic": "APP_UNINSTALLED",
-        "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-uninstalled"
-    }
-]
+        {
+            "topic": "PRODUCTS_DELETE",
+            "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-delete"
+        },
+        {
+            "topic": "PRODUCTS_UPDATE",
+            "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-update"
+        },
+        {
+            "topic": "APP_UNINSTALLED",
+            "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-uninstalled"
+        },
+        {
+            "topic": "APP_SUBSCRIPTIONS_UPDATE",  # 🔥 YEH ADD KARO
+            "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-subscriptions-update"
+        }
+    ]
 
     webhook_mutation = """
     mutation webhookSubscriptionCreate($topic: WebhookSubscriptionTopic!, $webhookSubscription: WebhookSubscriptionInput!) {
@@ -188,7 +191,6 @@ async def trigger_manual_sync(
 
     print(f"🚀 [MANUAL TRIGGER] Sync job started for Store ID: {store_id} ({store.shop_domain})", flush=True)
 
-    # 🔥 FIX: BackgroundTasks ke bajaye direct await (testing ke liye)
     try:
         await sync_prices_job(store_id=store_id)
         print(f"✅ [MANUAL TRIGGER] Sync completed for store {store_id}", flush=True)

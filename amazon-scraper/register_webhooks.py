@@ -18,12 +18,16 @@ async def main():
                 "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-delete"
             },
             {
-                "topic": "PRODUCTS_UPDATE", # ✅ YEH NAYA ADD KIYA HAI
+                "topic": "PRODUCTS_UPDATE",
                 "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-update"
             },
             {
                 "topic": "APP_UNINSTALLED", 
                 "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-uninstalled"
+            },
+            {
+                "topic": "APP_SUBSCRIPTIONS_UPDATE",  # 🔥 YEH ADD KARO
+                "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-subscriptions-update"
             }
         ]
 
@@ -49,11 +53,9 @@ async def main():
                     }
                     res = await shopify_graphql(store.shop_domain, store.access_token, webhook_mutation, variables)
                     
-                    # Agar GraphQL level error aaye
                     if res and "errors" in res:
                         print(f"  ⚠️ {webhook['topic']}: {res['errors']}", flush=True)
                     else:
-                        # Agar userErrors aaye (jaise webhook pehle se register hai)
                         user_errors = res.get("data", {}).get("webhookSubscriptionCreate", {}).get("userErrors", [])
                         if user_errors:
                             print(f"  ⚠️ {webhook['topic']}: {user_errors}", flush=True)
