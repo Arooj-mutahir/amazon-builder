@@ -7,7 +7,11 @@ const API_URL = import.meta.env.VITE_API_URL || `${window.location.origin}/api/s
 const FALLBACK = {
   plan: "basic",
   status: "active",
-  features: { manual_sync: false, auto_sync: false, extra_pricing: false },
+  features: {
+    manual_sync: false, 
+    auto_sync: false, 
+    extra_pricing: false,
+  },
   daysLeftInTrial: 0,
   productCount: 0,
   productLimit: 1000,
@@ -53,6 +57,8 @@ export function usePlan(shopDomain) {
   useEffect(() => {
     if (shopDomain) {
       refresh(true);
+    } else {
+      setLoading(false);  // 🔥 IMPORTANT: Agar shopDomain nahi hai toh loading false karo
     }
   }, [shopDomain, refresh]);
 

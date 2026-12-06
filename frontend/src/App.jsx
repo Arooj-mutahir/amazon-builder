@@ -239,7 +239,7 @@ export default function App() {
     window.history.pushState({}, '', pathMap[tab] || '/');
   }, [isAdvance]);
 
-  // 🔥 1. LOADING STATE
+  // 🔥 1. LOADING STATE (Sabse pehle)
   if (appLoading || (planLoading && !selectedStore)) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA]">
@@ -249,7 +249,7 @@ export default function App() {
     );
   }
 
-  // 🔥 2. ERROR STATE
+  // 🔥 2. ERROR STATE (Jab plan load ho chuka ho aur selectedStore khali ho)
   if (!selectedStore && !appLoading && !planLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] p-4">
