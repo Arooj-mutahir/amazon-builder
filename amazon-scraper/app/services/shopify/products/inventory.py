@@ -5,6 +5,16 @@ async def _set_inventory_quantities(shop, access_token, quantities: list) -> dic
     if not quantities:
         return {"updated": 0}
 
+    # 🔥 FIX: Har quantity object mein changeFromQuantity: None add karo
+    updated_quantities = []
+    for q in quantities:
+        updated_quantities.append({
+            "inventoryItemId": q.get("inventoryItemId"),
+            "locationId": q.get("locationId"),
+            "quantity": q.get("quantity", 0),
+            "changeFromQuantity": None  # ✅ Sahi jagah
+        })
+
     mutation = """
     mutation inventorySetQuantities($input: InventorySetQuantitiesInput!) {
       inventorySetQuantities(input: $input) {
@@ -13,15 +23,15 @@ async def _set_inventory_quantities(shop, access_token, quantities: list) -> dic
       }
     }
     """
+    
     payload = {
         "input": {
             "name": "available",
             "reason": "correction",
-            # 🔥 FIX: ignoreCompareQuantity hata kar changeFromQuantity: null use karo
-            "changeFromQuantity": None,
-            "quantities": quantities,
+            "quantities": updated_quantities,  # ✅ Updated quantities
         }
     }
+    
     result = await shopify_graphql(shop, access_token, mutation, payload)
     print(f"📊 Inventory API Response: {result}", flush=True)
 
