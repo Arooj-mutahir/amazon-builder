@@ -64,7 +64,7 @@ export default function App() {
   const [collections, setCollections] = useState([]);
   const [selectedCollections, setSelectedCollections] = useState([]);
 
-  // 🔥 usePlan ko selectedStore pass karo
+  // 🔥 usePlan hook (ab sirf selectedStore aane ke baad hi chalega)
   const { 
     isAdvance, isBasic, isExpired, plan, status, 
     daysLeftInTrial, productCount, productLimit, 
@@ -158,6 +158,8 @@ export default function App() {
     initApp();
   }, []);
 
+  // ... (baaki handlers same rahenge: handleToggleAutoSync, handleModalImport, handleBackFromSettings, handleTabChange) ...
+
   const handleToggleAutoSync = useCallback(async () => {
     if (!isAdvance) {
       alert("Auto-Sync is an Advance Plan feature. Please upgrade.");
@@ -239,7 +241,7 @@ export default function App() {
     window.history.pushState({}, '', pathMap[tab] || '/');
   }, [isAdvance]);
 
-  // 🔥 1. LOADING STATE (Sabse pehle)
+  // 🔥 1. LOADING STATE
   if (appLoading || (planLoading && !selectedStore)) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA]">
@@ -249,8 +251,8 @@ export default function App() {
     );
   }
 
-  // 🔥 2. ERROR STATE (Jab plan load ho chuka ho aur selectedStore khali ho)
-  if (!selectedStore && !appLoading && !planLoading) {
+  // 🔥 2. ERROR STATE
+  if (!selectedStore && !appLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] p-4">
         <AlertTriangle size={48} className="text-red-500 mb-4" />
