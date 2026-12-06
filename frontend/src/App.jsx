@@ -158,6 +158,8 @@ export default function App() {
     initApp();
   }, []);
 
+  // ... (baaki code same rahega) ...
+
   const handleToggleAutoSync = useCallback(async () => {
     if (!isAdvance) {
       alert("Auto-Sync is an Advance Plan feature. Please upgrade.");
