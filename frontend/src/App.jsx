@@ -39,12 +39,6 @@ class ErrorBoundary extends Component {
 }
 
 export default function App() {
-  const { 
-    isAdvance, isBasic, isExpired, plan, status, 
-    daysLeftInTrial, productCount, productLimit, 
-    loading: planLoading 
-  } = usePlan();
-
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isAutoSyncEnabled, setIsAutoSyncEnabled] = useState(null);
   
@@ -70,36 +64,41 @@ export default function App() {
   const [collections, setCollections] = useState([]);
   const [selectedCollections, setSelectedCollections] = useState([]);
 
-  // 🔥 FIX: Pehle URL, phir LocalStorage, phir AppBridge se shop dhundho
-  const getShopDomain = () => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const shopFromUrl = urlParams.get('shop');
-    if (shopFromUrl) return shopFromUrl;
+  // 🔥 usePlan ko selectedStore pass karo
+  const { 
+    isAdvance, isBasic, isExpired, plan, status, 
+    daysLeftInTrial, productCount, productLimit, 
+    loading: planLoading 
+  } = usePlan(selectedStore);
 
-    const storedShop = localStorage.getItem('shop_domain');
-    if (storedShop) return storedShop;
-
-    return null;
-  };
-
+  // 🔥 INIT APP (Token Exchange + Fetch Stores)
   useEffect(() => {
     const initApp = async () => {
       try {
-        let shopDomain = getShopDomain();
+        let shopDomain = null;
 
-        // 🔥 AGAR URL MEIN SHOP NAHI HAI TOH APP BRIDGE SE WAIT KARO (RETRY LOGIC)
+        // URL se shop dhundo
+        const urlParams = new URLSearchParams(window.location.search);
+        shopDomain = urlParams.get('shop');
+
+        // Agar URL mein nahi hai, toh localStorage se dhundo
+        if (!shopDomain) {
+          shopDomain = localStorage.getItem('shop_domain');
+        }
+
+        // Agar phir bhi nahi mila, toh App Bridge se wait karo (10 retries)
         if (!shopDomain) {
           console.log("⏳ Waiting for shop domain...");
           let retries = 0;
           while (!shopDomain && retries < 10) {
-            await new Promise(resolve => setTimeout(resolve, 500)); // 500ms wait
-            shopDomain = getShopDomain();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            shopDomain = new URLSearchParams(window.location.search).get('shop') || localStorage.getItem('shop_domain');
             retries++;
           }
         }
 
         if (!shopDomain) {
-          console.error("❌ Shop domain not found after 5 seconds.");
+          console.error("❌ Shop domain not found after retries.");
           setAppLoading(false);
           return;
         }
@@ -145,8 +144,7 @@ export default function App() {
     initApp();
   }, []);
 
-  // ... (baaki effects same rahenge: tab detection, collections, auto-sync) ...
-
+  // URL-based initial tab detection
   useEffect(() => {
     if (planLoading) return;
     if (isAdvance === undefined || isAdvance === null) return;
@@ -165,6 +163,7 @@ export default function App() {
     else setActiveTab('dashboard');
   }, [isAdvance, planLoading]);
 
+  // Keep selectedStoreId in sync
   useEffect(() => {
     if (!selectedStore || stores.length === 0) return;
     const store = stores.find(s => s.shop_domain === selectedStore);
@@ -173,6 +172,7 @@ export default function App() {
     }
   }, [selectedStore, stores, selectedStoreId]);
 
+  // Fetch collections
   useEffect(() => {
     let cancelled = false;
     const fetchCollections = async () => {
@@ -193,6 +193,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, [selectedStore]);
 
+  // Auto-sync status
   useEffect(() => {
     const fetchAutoSyncStatus = async () => {
       if (!selectedStoreId) return;
@@ -210,6 +211,8 @@ export default function App() {
     };
     fetchAutoSyncStatus();
   }, [selectedStoreId, isAdvance]);
+
+  // ... (baaki handlers same rahenge: handleToggleAutoSync, handleModalImport, handleBackFromSettings, handleTabChange) ...
 
   const handleToggleAutoSync = useCallback(async () => {
     if (!isAdvance) {
@@ -292,8 +295,8 @@ export default function App() {
     window.history.pushState({}, '', pathMap[tab] || '/');
   }, [isAdvance]);
 
-  // Loading state
-  if (appLoading || planLoading) {
+  // 🔥 LOADING STATE
+  if (appLoading || (planLoading && selectedStore)) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA]">
         <Loader2 className="animate-spin text-green-600 mb-4" size={40} />
@@ -302,7 +305,8 @@ export default function App() {
     );
   }
 
-  if (stores.length === 0) {
+  // 🔥 ERROR STATE (Shop domain not found)
+  if (!selectedStore && stores.length === 0) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] p-4">
         <AlertTriangle size={48} className="text-red-500 mb-4" />
