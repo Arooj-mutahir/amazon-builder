@@ -39,6 +39,7 @@ class ErrorBoundary extends Component {
 }
 
 export default function App() {
+  // 🔥 NAYE fields destructure kiye
   const { 
     isAdvance, isBasic, isExpired, plan, status, 
     daysLeftInTrial, productCount, productLimit, 
@@ -50,7 +51,6 @@ export default function App() {
   
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
-  const [appLoading, setAppLoading] = useState(true); // App load state
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -70,24 +70,15 @@ export default function App() {
   const [collections, setCollections] = useState([]);
   const [selectedCollections, setSelectedCollections] = useState([]);
 
-  // 🔥 FIX 1: Shop domain sahi se dhundhne ka function
-  const getShopDomain = () => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const shopFromUrl = urlParams.get('shop');
-    if (shopFromUrl) {
-      return shopFromUrl.endsWith('.myshopify.com') ? shopFromUrl : `${shopFromUrl}.myshopify.com`;
-    }
-    return localStorage.getItem('shop_domain'); // purane store ka fallback
-  };
-
+  // 🔥 TOKEN EXCHANGE LOGIC
   useEffect(() => {
     const exchangeTokenAndFetchStores = async () => {
       try {
-        const shopFromUrl = getShopDomain();
+        const urlParams = new URLSearchParams(window.location.search);
+        const shopFromUrl = urlParams.get('shop');
 
         if (!shopFromUrl) {
           console.warn("Shopify shop parameter nahi mila.");
-          setAppLoading(false);
           return;
         }
 
@@ -118,19 +109,16 @@ export default function App() {
           const foundStore = res.data.find(s => s.shop_domain === shopFromUrl) || res.data[0];
           setSelectedStore(foundStore.shop_domain);
           setSelectedStoreId(foundStore.id);
-          localStorage.setItem('shop_domain', foundStore.shop_domain); // Save for next time
         }
       } catch (err) {
         console.error("❌ Token exchange / fetch stores fail:", err);
-      } finally {
-        setAppLoading(false); // Loading complete
       }
     };
     
     exchangeTokenAndFetchStores();
   }, []);
 
-  // URL-based initial tab detection
+  // ✅ URL-based initial tab detection
   useEffect(() => {
     if (planLoading) return;
     if (isAdvance === undefined || isAdvance === null) return;
@@ -179,7 +167,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, [selectedStore]);
 
-  // Auto-sync status sirf Advance user ke liye fetch karo
+  // ✅ Auto-sync status sirf Advance user ke liye fetch karo
   useEffect(() => {
     const fetchAutoSyncStatus = async () => {
       if (!selectedStoreId) return;
@@ -198,6 +186,7 @@ export default function App() {
     fetchAutoSyncStatus();
   }, [selectedStoreId, isAdvance]);
 
+  // ✅ handleToggleAutoSync par plan guard
   const handleToggleAutoSync = useCallback(async () => {
     if (!isAdvance) {
       alert("Auto-Sync is an Advance Plan feature. Please upgrade.");
@@ -279,36 +268,18 @@ export default function App() {
     window.history.pushState({}, '', pathMap[tab] || '/');
   }, [isAdvance]);
 
-  // 🔥 FIX 2: App Loading State (Jab tak token exchange & stores fetch na ho)
-  if (appLoading || planLoading) {
+  if (planLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA]">
         <Loader2 className="animate-spin text-green-600 mb-4" size={40} />
-        <p className="text-gray-500 font-medium">Connecting to your Shopify store...</p>
+        <p className="text-gray-500 font-medium">Loading your workspace...</p>
       </div>
     );
   }
 
-  // 🔥 FIX 3: Ab "Shop domain not found" tabhi aayega jab sach mein koi store na ho
-  if (stores.length === 0) {
-    return (
-      <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] p-4">
-        <AlertTriangle size={48} className="text-red-500 mb-4" />
-        <h2 className="text-xl font-bold text-gray-900 mb-2">Shop domain not found.</h2>
-        <p className="text-gray-500 mb-4 text-center max-w-md">
-          Hum aapka Shopify store connect nahi kar paye. Kripya Shopify Admin ke andar se app dobara kholiye.
-        </p>
-        <button 
-          onClick={() => window.location.reload()} 
-          className="bg-black text-white px-6 py-2 rounded-lg font-medium"
-        >
-          Refresh App
-        </button>
-      </div>
-    );
-  }
-
+  // 🔥 NAYA: Warning Banner Component (Trial aur Limit ke liye)
   const renderBanner = () => {
+    // 1. Trial Expired (Red)
     if (isExpired) {
       return (
         <div className="bg-red-600 text-white text-center py-2.5 text-sm font-medium flex justify-center items-center gap-2">
@@ -316,6 +287,7 @@ export default function App() {
         </div>
       );
     }
+    // 2. Trial Active (Yellow)
     if (daysLeftInTrial > 0 && !isAdvance) {
       return (
         <div className="bg-yellow-100 text-yellow-800 text-center py-2.5 text-sm font-medium flex justify-center items-center gap-2 border-b border-yellow-200">
@@ -323,6 +295,7 @@ export default function App() {
         </div>
       );
     }
+    // 3. Product Limit Warning (Orange - 80% crossed)
     if (productCount >= (productLimit * 0.8)) {
       return (
         <div className="bg-orange-100 text-orange-800 text-center py-2.5 text-sm font-medium flex justify-center items-center gap-2 border-b border-orange-200">
@@ -335,7 +308,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-[#F8F9FA] font-sans text-gray-800">
-      {renderBanner()}
+      {renderBanner()} {/* 🔥 YEH ADD KARO */}
       
       <main className="flex-1 flex flex-col overflow-y-auto">
         <header className="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 shrink-0">
