@@ -12,23 +12,12 @@ async def main():
         stores = db.query(ShopifyStore).filter(ShopifyStore.access_token.isnot(None)).all()
         print(f"🔄 Found {len(stores)} stores to register webhooks for.", flush=True)
         
+        # 🔥 Sirf 4 main webhooks (GDPR wala loop hata diya)
         webhooks_to_register = [
-            {
-                "topic": "PRODUCTS_DELETE", 
-                "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-delete"
-            },
-            {
-                "topic": "PRODUCTS_UPDATE",
-                "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-update"
-            },
-            {
-                "topic": "APP_UNINSTALLED", 
-                "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-uninstalled"
-            },
-            {
-                "topic": "APP_SUBSCRIPTIONS_UPDATE",  # 🔥 YEH ADD KARO
-                "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-subscriptions-update"
-            }
+            {"topic": "PRODUCTS_DELETE", "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-delete"},
+            {"topic": "PRODUCTS_UPDATE", "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-update"},
+            {"topic": "APP_UNINSTALLED", "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-uninstalled"},
+            {"topic": "APP_SUBSCRIPTIONS_UPDATE", "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-subscriptions-update"},
         ]
 
         webhook_mutation = """
@@ -63,6 +52,7 @@ async def main():
                             print(f"  ✅ {webhook['topic']} registered", flush=True)
                 except Exception as e:
                     print(f"  ❌ {webhook['topic']} error: {e}", flush=True)
+
     finally:
         db.close()
 
