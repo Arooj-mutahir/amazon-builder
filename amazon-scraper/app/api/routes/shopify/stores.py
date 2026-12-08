@@ -26,7 +26,6 @@ async def get_store_by_shop(
 ):
     store = db.query(ShopifyStore).filter(ShopifyStore.shop_domain == shop).first()
     
-    # 🔥 NAYA: Agar naya store hai toh 7-day Basic trial set karo
     if not store:
         store = ShopifyStore(
             shop_domain=shop,
@@ -39,24 +38,26 @@ async def get_store_by_shop(
         db.refresh(store)
         print(f"✅ New store created with 7-day trial: {shop}", flush=True)
 
+    # 🔥 FIX: Token check add karo
     if not store.shopify_location_id:
-        try:
-            from app.services.shopify.locations import get_primary_location
-            location_id = await get_primary_location(shop, store.access_token)
-            if location_id:
-                store.shopify_location_id = location_id
-                db.commit()
-                print(f"✅ Backfilled location_id for {shop}: {location_id}", flush=True)
-        except Exception as e:
-            print(f"⚠️ Could not backfill location for {shop}: {e}", flush=True)
+        if not store.access_token:
+            print(f"⚠️ Cannot backfill location: access_token is None for {shop}", flush=True)
+        else:
+            try:
+                from app.services.shopify.locations import get_primary_location
+                location_id = await get_primary_location(shop, store.access_token)
+                if location_id:
+                    store.shopify_location_id = location_id
+                    db.commit()
+                    print(f"✅ Backfilled location_id for {shop}: {location_id}", flush=True)
+            except Exception as e:
+                print(f"⚠️ Could not backfill location for {shop}: {e}", flush=True)
 
-    # 🔥 NAYA: Trial days left calculate karo
     days_left = 0
     if store.trial_ends_at:
         delta = store.trial_ends_at - datetime.utcnow()
         days_left = max(0, delta.days)
 
-    # 🔥 NAYA: Product limit based on plan
     product_limit = 10000 if (store.plan or "basic").lower() == "advance" else 1000
 
     return {
@@ -71,14 +72,11 @@ async def get_store_by_shop(
         "tax_rate": store.default_tax_rate or 0.0,
         "default_stock_qty": store.default_stock_qty or 0,
         "connected": True,
-        
-        # 🔥 NAYA: Trial aur Limit fields
         "trial_ends_at": store.trial_ends_at.isoformat() if store.trial_ends_at else None,
         "days_left_in_trial": days_left,
         "product_count": store.product_count or 0,
         "product_limit": product_limit,
     }
-
 
 @router.get("/dashboard-stats")
 def get_dashboard_stats(
