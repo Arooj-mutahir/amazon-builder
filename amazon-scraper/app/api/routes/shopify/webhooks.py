@@ -12,7 +12,27 @@ from datetime import datetime, timedelta
 
 router = APIRouter()
 
-SHOPIFY_WEBHOOK_SECRET = os.getenv("SHOPIFY_WEBHOOK_SECRET", "")
+# 🔥 Use API Secret for HMAC verification
+SHOPIFY_API_SECRET = os.getenv("SHOPIFY_API_SECRET", "")
+
+def verify_webhook_hmac(body: bytes, hmac_header: str) -> bool:
+    """Shopify Webhook HMAC verify karo (Base64 format)."""
+    if not SHOPIFY_API_SECRET:
+        print("❌ SHOPIFY_API_SECRET is not set!", flush=True)
+        return False
+    if not hmac_header:
+        print("❌ Missing HMAC header!", flush=True)
+        return False
+        
+    computed = base64.b64encode(
+        hmac.new(
+            SHOPIFY_API_SECRET.encode('utf-8'),
+            body,
+            hashlib.sha256
+        ).digest()
+    ).decode('utf-8')
+    
+    return hmac.compare_digest(computed, hmac_header)
 
 # ============================================
 # 1. PRODUCT DELETE WEBHOOK
@@ -26,7 +46,11 @@ async def shopify_product_delete_webhook(
 ):
     body = await request.body()
 
-    print(f"⚠️ [TESTING] HMAC verification disabled for {x_shopify_shop_domain}", flush=True)
+    if not verify_webhook_hmac(body, x_shopify_hmac_sha256):
+        print(f"❌ Invalid HMAC for products-delete (Shop: {x_shopify_shop_domain})", flush=True)
+        raise HTTPException(status_code=401, detail="Invalid HMAC")
+    
+    print(f"✅ HMAC Verified for products-delete (Shop: {x_shopify_shop_domain})", flush=True)
 
     try:
         payload = json.loads(body)
@@ -46,7 +70,6 @@ async def shopify_product_delete_webhook(
         if not store:
             return {"status": "ignored", "message": "Store not found"}
 
-        # Product dhoondo (Store ID ka check hata diya)
         product_to_delete = db.query(Product).filter(
             Product.shopify_product_id == gid_format
         ).first()
@@ -78,7 +101,6 @@ async def shopify_product_delete_webhook(
                 db.delete(var)
                 deleted_count += 1
 
-            # Ab main product ko delete karo
             db.delete(product_to_delete)
             deleted_count += 1
             db.commit()
@@ -107,7 +129,11 @@ async def shopify_product_update_webhook(
 ):
     body = await request.body()
 
-    print(f"⚠️ [TESTING] HMAC verification disabled for update webhook (Shop: {x_shopify_shop_domain})", flush=True)
+    if not verify_webhook_hmac(body, x_shopify_hmac_sha256):
+        print(f"❌ Invalid HMAC for products-update (Shop: {x_shopify_shop_domain})", flush=True)
+        raise HTTPException(status_code=401, detail="Invalid HMAC")
+    
+    print(f"✅ HMAC Verified for products-update (Shop: {x_shopify_shop_domain})", flush=True)
 
     try:
         payload = json.loads(body)
@@ -200,7 +226,12 @@ async def shopify_app_uninstalled_webhook(
     db: Session = Depends(get_db)
 ):
     body = await request.body()
-    print(f"⚠️ [TESTING] HMAC verification disabled for {x_shopify_shop_domain}", flush=True)
+
+    if not verify_webhook_hmac(body, x_shopify_hmac_sha256):
+        print(f"❌ Invalid HMAC for app-uninstalled (Shop: {x_shopify_shop_domain})", flush=True)
+        raise HTTPException(status_code=401, detail="Invalid HMAC")
+    
+    print(f"✅ HMAC Verified for app-uninstalled (Shop: {x_shopify_shop_domain})", flush=True)
 
     try:
         payload = json.loads(body)
@@ -243,7 +274,7 @@ async def shopify_app_uninstalled_webhook(
 
 
 # ============================================
-# 4. APP SUBSCRIPTIONS UPDATE WEBHOOK (NAYAA)
+# 4. APP SUBSCRIPTIONS UPDATE WEBHOOK
 # ============================================
 @router.post("/app/webhooks/app-subscriptions-update")
 async def shopify_app_subscriptions_update_webhook(
@@ -253,13 +284,17 @@ async def shopify_app_subscriptions_update_webhook(
     db: Session = Depends(get_db)
 ):
     body = await request.body()
-    print(f"⚠️ [TESTING] HMAC verification disabled for subscription webhook (Shop: {x_shopify_shop_domain})", flush=True)
+
+    if not verify_webhook_hmac(body, x_shopify_hmac_sha256):
+        print(f"❌ Invalid HMAC for subscription webhook (Shop: {x_shopify_shop_domain})", flush=True)
+        raise HTTPException(status_code=401, detail="Invalid HMAC")
+    
+    print(f"✅ HMAC Verified for subscription webhook (Shop: {x_shopify_shop_domain})", flush=True)
 
     try:
         payload = json.loads(body)
         print(f"📥 SUBSCRIPTION PAYLOAD: {json.dumps(payload, indent=2)}", flush=True)
         
-        # Shopify subscription webhook payload check karo
         app_subscription = payload.get("app_subscription", {})
         status = app_subscription.get("status")
         name = app_subscription.get("name")
@@ -290,3 +325,43 @@ async def shopify_app_subscriptions_update_webhook(
         db.rollback()
         print(f"❌ Error handling subscription webhook: {e}", flush=True)
         raise HTTPException(status_code=500, detail="Internal Server Error")
+
+
+# ============================================
+# 5. GDPR COMPLIANCE WEBHOOKS
+# ============================================
+@router.post("/app/webhooks/customers-data-request")
+async def shopify_customers_data_request_webhook(
+    request: Request,
+    x_shopify_hmac_sha256: str = Header(None),
+    db: Session = Depends(get_db)
+):
+    body = await request.body()
+    if not verify_webhook_hmac(body, x_shopify_hmac_sha256):
+        raise HTTPException(status_code=401, detail="Invalid HMAC")
+    print("📋 GDPR: Customers data request received", flush=True)
+    return {"status": "success"}
+
+@router.post("/app/webhooks/customers-redact")
+async def shopify_customers_redact_webhook(
+    request: Request,
+    x_shopify_hmac_sha256: str = Header(None),
+    db: Session = Depends(get_db)
+):
+    body = await request.body()
+    if not verify_webhook_hmac(body, x_shopify_hmac_sha256):
+        raise HTTPException(status_code=401, detail="Invalid HMAC")
+    print("📋 GDPR: Customers redact received", flush=True)
+    return {"status": "success"}
+
+@router.post("/app/webhooks/shop-redact")
+async def shopify_shop_redact_webhook(
+    request: Request,
+    x_shopify_hmac_sha256: str = Header(None),
+    db: Session = Depends(get_db)
+):
+    body = await request.body()
+    if not verify_webhook_hmac(body, x_shopify_hmac_sha256):
+        raise HTTPException(status_code=401, detail="Invalid HMAC")
+    print("📋 GDPR: Shop redact received", flush=True)
+    return {"status": "success"}
