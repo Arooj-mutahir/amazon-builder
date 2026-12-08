@@ -110,9 +110,9 @@ async def shopify_callback(
         print(f"✅ New store saved: {shop}, location_id={location_id}", flush=True)
 
     # ============================================
-    # ✅ WEBHOOKS REGISTER (PRODUCTS_DELETE + PRODUCTS_UPDATE + APP_UNINSTALLED + APP_SUBSCRIPTIONS_UPDATE)
+    # ✅ WEBHOOKS REGISTER (ALL 7 WEBHOOKS)
     # ============================================
-       webhooks_to_register = [
+    webhooks_to_register = [
         {
             "topic": "PRODUCTS_DELETE",
             "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-delete"
@@ -130,15 +130,15 @@ async def shopify_callback(
             "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-subscriptions-update"
         },
         {
-            "topic": "CUSTOMERS_DATA_REQUEST",  # 🔥 GDPR
+            "topic": "CUSTOMERS_DATA_REQUEST",
             "address": f"{BACKEND_URL}/api/shopify/app/webhooks/customers-data-request"
         },
         {
-            "topic": "CUSTOMERS_REDACT",  # 🔥 GDPR
+            "topic": "CUSTOMERS_REDACT",
             "address": f"{BACKEND_URL}/api/shopify/app/webhooks/customers-redact"
         },
         {
-            "topic": "SHOP_REDACT",  # 🔥 GDPR
+            "topic": "SHOP_REDACT",
             "address": f"{BACKEND_URL}/api/shopify/app/webhooks/shop-redact"
         }
     ]
