@@ -218,9 +218,6 @@ async def shopify_product_update_webhook(
 # ============================================
 # 3. APP UNINSTALLED WEBHOOK
 # ============================================
-# ============================================
-# 3. APP UNINSTALLED WEBHOOK
-# ============================================
 @router.post("/app/webhooks/app-uninstalled")
 async def shopify_app_uninstalled_webhook(
     request: Request,
@@ -249,10 +246,22 @@ async def shopify_app_uninstalled_webhook(
         store = db.query(ShopifyStore).filter(ShopifyStore.shop_domain == shop_domain).first()
         
         if store:
-            # 🔥 YAHAN CHANGE: Store ko delete karo (cascade se products bhi delete honge)
-            db.delete(store)
+            store.access_token = None
+            store.refresh_token = None
+            store.expires_at = None
+            store.refresh_token_expires_at = None
+            
+            store.plan = "basic"
+            store.plan_status = "active"
+            store.plan_expires_at = None
+            store.auto_sync_enabled = False
+            
+            store.default_extra_percent = 0.0
+            store.default_tax_rate = 0.0
+            store.default_compare_price_markup = 0.0
+
             db.commit()
-            print(f"✅ Store '{shop_domain}' completely deleted from DB (along with all products).", flush=True)
+            print(f"✅ Store '{shop_domain}' uninstalled. Plan reset to BASIC.", flush=True)
         else:
             print(f"⚠️ Store DB mein nahi mila: {shop_domain}", flush=True)
 
