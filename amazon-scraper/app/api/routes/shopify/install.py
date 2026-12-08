@@ -112,7 +112,7 @@ async def shopify_callback(
     # ============================================
     # ✅ WEBHOOKS REGISTER (PRODUCTS_DELETE + PRODUCTS_UPDATE + APP_UNINSTALLED + APP_SUBSCRIPTIONS_UPDATE)
     # ============================================
-    webhooks_to_register = [
+       webhooks_to_register = [
         {
             "topic": "PRODUCTS_DELETE",
             "address": f"{BACKEND_URL}/api/shopify/app/webhooks/products-delete"
@@ -126,8 +126,20 @@ async def shopify_callback(
             "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-uninstalled"
         },
         {
-            "topic": "APP_SUBSCRIPTIONS_UPDATE",  # 🔥 YEH ADD KARO
+            "topic": "APP_SUBSCRIPTIONS_UPDATE",
             "address": f"{BACKEND_URL}/api/shopify/app/webhooks/app-subscriptions-update"
+        },
+        {
+            "topic": "CUSTOMERS_DATA_REQUEST",  # 🔥 GDPR
+            "address": f"{BACKEND_URL}/api/shopify/app/webhooks/customers-data-request"
+        },
+        {
+            "topic": "CUSTOMERS_REDACT",  # 🔥 GDPR
+            "address": f"{BACKEND_URL}/api/shopify/app/webhooks/customers-redact"
+        },
+        {
+            "topic": "SHOP_REDACT",  # 🔥 GDPR
+            "address": f"{BACKEND_URL}/api/shopify/app/webhooks/shop-redact"
         }
     ]
 
