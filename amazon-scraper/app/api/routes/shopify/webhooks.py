@@ -367,7 +367,7 @@ async def shopify_shop_redact_webhook(
     return {"status": "success"}
 
 
-    # ============================================
+# ============================================
 # 6. GENERIC WEBHOOK ENDPOINT (For HMAC Verification Check)
 # ============================================
 @router.post("/app/webhooks")
