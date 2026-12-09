@@ -365,3 +365,26 @@ async def shopify_shop_redact_webhook(
         raise HTTPException(status_code=401, detail="Invalid HMAC")
     print("📋 GDPR: Shop redact received", flush=True)
     return {"status": "success"}
+
+
+    # ============================================
+# 6. GENERIC WEBHOOK ENDPOINT (For HMAC Verification Check)
+# ============================================
+@router.post("/app/webhooks")
+async def shopify_generic_webhook(
+    request: Request,
+    x_shopify_hmac_sha256: str = Header(None),
+    db: Session = Depends(get_db)
+):
+    """
+    Shopify ke automated check ke liye generic endpoint.
+    Yeh sirf HMAC verify karke 200 OK return karta hai.
+    """
+    body = await request.body()
+
+    if not verify_webhook_hmac(body, x_shopify_hmac_sha256):
+        print(f"❌ Generic webhook: Invalid HMAC", flush=True)
+        raise HTTPException(status_code=401, detail="Invalid HMAC")
+    
+    print(f"✅ Generic webhook: HMAC Verified", flush=True)
+    return {"status": "success"}
