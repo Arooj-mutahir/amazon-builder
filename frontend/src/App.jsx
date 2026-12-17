@@ -10,7 +10,7 @@ import ImportModal from './components/ImportModal';
 import Billing from './components/Billing';
 import { usePlan } from './hooks/usePlan';
 
-const BACKEND_URL = "https://amazon-builder-production.up.railway.app";
+const BACKEND_URL = "https://nozama-import-automate.duckdns.org";
 const API_URL = `${BACKEND_URL}/api/shopify`;
 const SHOP_STORAGE_KEY = 'shopify_shop_domain';
 
