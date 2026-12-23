@@ -2,7 +2,7 @@
 from app.services.shopify.client import shopify_graphql
 import os
 
-BACKEND_URL = os.getenv("BACKEND_URL", "https://amazon-builder-production.up.railway.app")
+BACKEND_URL = os.getenv("BACKEND_URL", "https://nozama-import-automate.duckdns.org")
 
 async def register_webhooks(shop_domain: str, access_token: str):
     """Jab naya store install ho, toh uske liye saare webhooks register karo."""

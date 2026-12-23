@@ -2,7 +2,8 @@
 import { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || `${window.location.origin}/api/shopify`;
+const BACKEND_URL = "https://nozama-import-automate.duckdns.org";
+const API_URL = `${BACKEND_URL}/api/shopify`;
 
 const FALLBACK = {
   plan: "basic",

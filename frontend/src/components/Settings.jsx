@@ -4,7 +4,8 @@ import axios from 'axios';
 import { Save, ArrowLeft, Percent, DollarSign, Receipt, Sparkles, TrendingUp, Lock } from 'lucide-react';
 import { usePlan } from '../hooks/usePlan';
 
-const API_URL = import.meta.env.VITE_API_URL || `${window.location.origin}/api/shopify`;
+const BACKEND_URL = "https://nozama-import-automate.duckdns.org";
+const API_URL = `${BACKEND_URL}/api/shopify`;
 
 export default function Settings({ onBack, storeId }) {
   const { isAdvance } = usePlan(); 

@@ -16,7 +16,7 @@ from app.database import engine, Base, SessionLocal
 from app import models
 from app.services.scheduler import start_scheduler, scheduler
 
-# ✅ NAYA: Plan system
+# ✅ Plan system
 from app.plan_config import has_feature
 from app.deps import _auto_expire
 from app.models.product import ShopifyStore
@@ -26,11 +26,8 @@ Base.metadata.create_all(bind=engine)
 
 # ============================================================
 # 🛠️ AUTO-MIGRATION — Missing columns add karta hai (safe)
-# SQLAlchemy create_all() existing tables ko alter nahi karta,
-# isliye naye columns manually add karne padte hain.
 # ============================================================
 REQUIRED_COLUMNS = [
-    # (table, column, sql definition)
     ("shopify_stores", "plan", "VARCHAR NOT NULL DEFAULT 'basic'"),
     ("shopify_stores", "plan_status", "VARCHAR NOT NULL DEFAULT 'active'"),
     ("shopify_stores", "plan_expires_at", "TIMESTAMP NULL"),
@@ -61,12 +58,11 @@ def _auto_add_missing_columns():
                     print(f"✅ Column exists: {table}.{col}", flush=True)
     except Exception as e:
         print(f"⚠️ Auto-migration warning: {e}", flush=True)
-        # Server band nahi hoga — sirf warning
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _auto_add_missing_columns()   # ⬅️ NAYA
+    _auto_add_missing_columns()
     start_scheduler()
     yield
     scheduler.shutdown()
@@ -74,12 +70,27 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Amazon to Shopify Scraper", lifespan=lifespan)
 
+
+# ============================================================
+# 🌐 CORS CONFIGURATION (Production Safe)
+# ============================================================
+ALLOWED_ORIGINS = [
+    "https://amazon-builder-hppx.vercel.app",
+    "https://nozama-import-automate.duckdns.org",
+    # Shopify Admin iframe origin — embedded app ke liye ZAROORI
+    "https://admin.shopify.com",
+    # Test store admin
+    "https://test-store-ispfraip.myshopify.com",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=["*"],
+    max_age=600,
 )
 
 
@@ -95,12 +106,17 @@ FEATURE_ROUTES = {
 
 @app.middleware("http")
 async def plan_guard(request: Request, call_next):
+    # ✅ OPTIONS preflight ko ALWAYS bypass karo — CORS middleware handle karega
+    if request.method == "OPTIONS":
+        return await call_next(request)
+
     path = request.url.path
 
-    # Whitelist
+    # ✅ Whitelist (billing, webhooks, compliance, static, health, root)
     if (
         path.startswith("/api/shopify/billing")
-        or path.startswith("/api/shopify/webhooks/")
+        or path.startswith("/api/shopify/webhooks")
+        or path.startswith("/api/shopify/app/webhooks")
         or path == "/"
         or path.startswith("/static")
         or path.startswith("/api/health")
@@ -159,7 +175,7 @@ def read_root(request: Request):
             params["host"] = request.query_params["host"]
 
         qs = urlencode(params)
-        frontend_url = "https://ingenious-caring-production-c9aed584.up.railway.app"
+        frontend_url = "https://nozama-import-automate.duckdns.org"
         redirect_target = f"{frontend_url}?{qs}" if qs else frontend_url
 
         return RedirectResponse(url=redirect_target, status_code=302)

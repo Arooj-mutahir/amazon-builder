@@ -4,7 +4,7 @@ from app.database import SessionLocal
 from app.models import ShopifyStore
 from app.services.shopify.client import shopify_graphql
 
-BACKEND_URL = "https://amazon-builder-production.up.railway.app"
+BACKEND_URL = "https://nozama-import-automate.duckdns.org"
 
 async def main():
     db = SessionLocal()

@@ -10,7 +10,8 @@ export default function Billing({ shopDomain = "" }) {
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  const API_URL = import.meta.env.VITE_API_URL || `${window.location.origin}/api/shopify`;
+  const BACKEND_URL = "https://nozama-import-automate.duckdns.org";
+const API_URL = `${BACKEND_URL}/api/shopify`;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

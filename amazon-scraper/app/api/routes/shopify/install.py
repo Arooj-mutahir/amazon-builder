@@ -21,7 +21,7 @@ from app.worker.sync_job import sync_prices_job
 router = APIRouter()
 
 FRONTEND_URL = "https://ingenious-caring-production-c9aed584.up.railway.app"
-BACKEND_URL = "https://amazon-builder-production.up.railway.app"
+BACKEND_URL = "https://nozama-import-automate.duckdns.org"
 
 class SyncRequest(BaseModel):
     store_id: int

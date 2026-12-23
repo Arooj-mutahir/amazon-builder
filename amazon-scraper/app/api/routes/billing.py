@@ -35,7 +35,7 @@ async def upgrade(
         raise HTTPException(400, "Already on Advance plan")
 
     # 🔥 Return URL (Shopify charge_id khud attach karega)
-    return_url = f"https://amazon-builder-production.up.railway.app/api/shopify/billing/callback?shop={shop}"
+    return_url = f"https://nozama-import-automate.duckdns.org/api/shopify/billing/callback?shop={shop}"
 
     mutation = """
     mutation CreateSubscription($name: String!, $returnUrl: URL!, $test: Boolean, $lineItems: [AppSubscriptionLineItemInput!]!) {
