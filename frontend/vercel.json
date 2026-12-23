@@ -3,6 +3,10 @@
     {
       "source": "/apps/:path*",
       "destination": "/"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
